@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -315,49 +315,49 @@
 
     /* Calendário Estilizado */
     .calendar-container {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  box-sizing: border-box;
-}
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      box-sizing: border-box;
+    }
 
-.calendar-header-week {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  text-align: center;
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  margin-bottom: 2px;
-}
+    .calendar-header-week {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
 
-.calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-  width: 100%;
-}
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      width: 100%;
+    }
 
-.calendar-day {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  max-height: 48px; /* Evita que os dias estiquem demais em telas largas ou na horizontal */
-  border-radius: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.85rem;
-  font-weight: 800;
-  cursor: pointer;
-  position: relative;
-  transition: transform 0.15s ease;
-  color: var(--text);
-  box-sizing: border-box;
-}
+    .calendar-day {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 48px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 800;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.15s ease;
+      color: var(--text);
+      box-sizing: border-box;
+    }
 
     .calendar-day:active { transform: scale(0.92); }
 
@@ -594,6 +594,20 @@
       align-items: center;
       justify-content: center;
       box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
+    }
+
+    .edit-cat-btn {
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #60a5fa;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-size: 0.72rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     /* Sidebar */
@@ -901,7 +915,7 @@
           </form>
 
           <p style="font-size: 0.78rem; color: var(--text-muted);">
-            Obs: Se excluir uma categoria com lançamentos vinculados, eles serão automaticamente redirecionados para "Outros".
+            Você pode editar ou excluir qualquer categoria (inclusive "Outros"). Lançamentos de categorias excluídas serão realocados automaticamente.
           </p>
 
           <div id="categories-list-container" style="display: flex; flex-direction: column; gap: 8px; max-height: 250px; overflow-y: auto;"></div>
@@ -1374,6 +1388,10 @@
     let currentSortColumn = 'date';
     let sortAscending = true;
 
+    function getFallbackCategory() {
+      return customCategories[0] || "Sem categoria";
+    }
+
     function setCurrentSystemMonth() {
       const now = new Date();
       const monthFormatted = String(now.getMonth() + 1).padStart(2, '0');
@@ -1500,7 +1518,7 @@
         id: Date.now(),
         desc: "Ajuste Rápido - Emergência",
         amount: diff,
-        category: "Outros",
+        category: getFallbackCategory(),
         date: new Date().toLocaleDateString('pt-BR'),
         month: selectedMonth,
         status: 'paid',
@@ -1583,6 +1601,8 @@
 
         if (currentVal && customCategories.includes(currentVal)) {
           sel.value = currentVal;
+        } else if (sel.id !== 'filter-category' && customCategories.length > 0) {
+          sel.value = customCategories[0];
         }
       });
     }
@@ -1590,7 +1610,7 @@
     function handleCategorySelectChange(selectElem) {
       if (selectElem.value === 'EDIT_CATS') {
         openCategoriesModal();
-        selectElem.value = customCategories[0] || 'Outros';
+        selectElem.value = getFallbackCategory();
       }
     }
 
@@ -1607,18 +1627,76 @@
       const container = document.getElementById('categories-list-container');
       container.innerHTML = '';
 
-      customCategories.forEach(cat => {
+      customCategories.forEach((cat, idx) => {
         const item = document.createElement('div');
-        item.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); font-size:0.9rem;";
+        item.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); font-size:0.9rem; gap:8px;";
 
-        const isProtected = cat === 'Outros';
-        const deleteBtn = isProtected ? `<span style="font-size:0.75rem; color:var(--text-muted);">(Padrão)</span>` : `
-          <button class="close-circle-btn" style="width:24px; height:24px; font-size:0.75rem;" onclick="removeCategory('${cat}')">✕</button>
-        `;
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = cat;
+        nameSpan.style.cssText = "flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600;";
 
-        item.innerHTML = `<span>${cat}</span> ${deleteBtn}`;
+        const actionsDiv = document.createElement('div');
+        actionsDiv.style.cssText = "display:flex; align-items:center; gap:6px;";
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'edit-cat-btn';
+        editBtn.title = `Editar categoria "${cat}"`;
+        editBtn.textContent = '✏️';
+        editBtn.onclick = () => editCategory(idx);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'close-circle-btn';
+        deleteBtn.style.cssText = "width:24px; height:24px; font-size:0.75rem;";
+        deleteBtn.title = `Excluir categoria "${cat}"`;
+        deleteBtn.textContent = '✕';
+        deleteBtn.onclick = () => removeCategory(idx);
+
+        actionsDiv.appendChild(editBtn);
+        actionsDiv.appendChild(deleteBtn);
+
+        item.appendChild(nameSpan);
+        item.appendChild(actionsDiv);
         container.appendChild(item);
       });
+    }
+
+    function editCategory(index) {
+      const oldCat = customCategories[index];
+      if (!oldCat) return;
+
+      const updatedRaw = prompt(`Editar nome da categoria "${oldCat}":`, oldCat);
+      if (updatedRaw === null) return;
+
+      const newCat = updatedRaw.trim();
+      if (!newCat) {
+        alert("O nome da categoria não pode ficar vazio.");
+        return;
+      }
+
+      if (newCat === oldCat) return;
+
+      const alreadyExists = customCategories.some((c, i) => i !== index && c.toLowerCase() === newCat.toLowerCase());
+      if (alreadyExists) {
+        alert(`Já existe uma categoria chamada "${newCat}".`);
+        return;
+      }
+
+      customCategories[index] = newCat;
+
+      transactions.forEach(t => {
+        if (t.category === oldCat) t.category = newCat;
+      });
+
+      recurringRules.forEach(r => {
+        if (r.category === oldCat) r.category = newCat;
+      });
+
+      saveData();
+      renderCategoriesList();
+      renderCategorySelects();
+      updateUI();
     }
 
     function addNewCategory(e) {
@@ -1641,13 +1719,22 @@
       }
     }
 
-    function removeCategory(catToRemove) {
-      if (catToRemove === 'Outros') return;
-      if (confirm(`Remover a categoria "${catToRemove}"? Lançamentos vinculados serão redirecionados para "Outros".`)) {
-        customCategories = customCategories.filter(c => c !== catToRemove);
-        
+    function removeCategory(index) {
+      const catToRemove = customCategories[index];
+      if (!catToRemove) return;
+
+      const remaining = customCategories.filter((_, i) => i !== index);
+      const targetFallback = remaining[0] || "Sem categoria";
+
+      if (confirm(`Remover a categoria "${catToRemove}"? Lançamentos vinculados serão redirecionados para "${targetFallback}".`)) {
+        customCategories = remaining;
+
         transactions.forEach(t => {
-          if (t.category === catToRemove) t.category = 'Outros';
+          if (t.category === catToRemove) t.category = targetFallback;
+        });
+
+        recurringRules.forEach(r => {
+          if (r.category === catToRemove) r.category = targetFallback;
         });
 
         saveData();
@@ -1662,83 +1749,81 @@
     }
 
     function generatePDF() {
-  const selectedMonth = document.getElementById('pdf-month-picker').value;
-  
-  // Inclui todas as despesas e receitas confirmadas do mês (exclui apenas receitas pendentes de agendamento)
-  const monthTransactions = transactions.filter(t => t.month === selectedMonth && !t.isScheduled);
+      const selectedMonth = document.getElementById('pdf-month-picker').value;
+      const monthTransactions = transactions.filter(t => t.month === selectedMonth && !t.isScheduled);
 
-  if (monthTransactions.length === 0) {
-    alert('Nenhum registro encontrado para o mês selecionado.');
-    return;
-  }
+      if (monthTransactions.length === 0) {
+        alert('Nenhum registro encontrado para o mês selecionado.');
+        return;
+      }
 
-  const [year, month] = selectedMonth.split('-');
-  const dateObj = new Date(year, month - 1, 1);
-  const monthName = dateObj.toLocaleString('pt-BR', { month: 'long', year: 'numeric' });
+      const [year, month] = selectedMonth.split('-');
+      const dateObj = new Date(year, month - 1, 1);
+      const monthName = dateObj.toLocaleString('pt-BR', { month: 'long', year: 'numeric' });
 
-  document.getElementById('pdf-meta-month').textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
-  
-  let rawName = currentUser ? currentUser.displayName : 'Usuário';
-  document.getElementById('pdf-user-name').textContent = rawName || '-';
-  document.getElementById('pdf-user-email').textContent = currentUser ? currentUser.email : '-';
-  document.getElementById('pdf-issue-date').textContent = new Date().toLocaleDateString('pt-BR');
+      document.getElementById('pdf-meta-month').textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+      
+      let rawName = currentUser ? currentUser.displayName : 'Usuário';
+      document.getElementById('pdf-user-name').textContent = rawName || '-';
+      document.getElementById('pdf-user-email').textContent = currentUser ? currentUser.email : '-';
+      document.getElementById('pdf-issue-date').textContent = new Date().toLocaleDateString('pt-BR');
 
-  let income = 0;
-  let expense = 0;
-  const listContainer = document.getElementById('pdf-transactions-list');
-  listContainer.innerHTML = '';
+      let income = 0;
+      let expense = 0;
+      const listContainer = document.getElementById('pdf-transactions-list');
+      listContainer.innerHTML = '';
 
-  monthTransactions.forEach(t => {
-    if (t.amount > 0 && t.status === 'paid') income += t.amount;
-    else if (t.amount < 0) expense += Math.abs(t.amount);
+      monthTransactions.forEach(t => {
+        if (t.amount > 0 && t.status === 'paid') income += t.amount;
+        else if (t.amount < 0) expense += Math.abs(t.amount);
 
-    const valFormatted = t.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    const color = t.amount < 0 ? '#dc2626' : '#059669';
-    const statusTxt = t.amount < 0 ? (t.status === 'paid' ? 'Pago ✅' : 'Pendente ⏳') : 'Recebido ✅';
+        const valFormatted = t.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        const color = t.amount < 0 ? '#dc2626' : '#059669';
+        const statusTxt = t.amount < 0 ? (t.status === 'paid' ? 'Pago ✅' : 'Pendente ⏳') : 'Recebido ✅';
 
-    const itemDiv = document.createElement('div');
-    itemDiv.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 11px;";
+        const itemDiv = document.createElement('div');
+        itemDiv.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 11px;";
 
-    itemDiv.innerHTML = `
-      <div style="display: flex; flex-direction: column; gap: 2px; max-width: 65%;">
-        <strong style="color: #0f172a; font-size: 12px; word-break: break-word;">${t.desc}</strong>
-        <span style="color: #64748b; font-size: 10px;">${t.date} • <span style="background: #f1f5f9; padding: 1px 4px; border-radius: 3px;">${t.category}</span> • ${statusTxt}</span>
-      </div>
-      <div style="font-weight: 800; font-size: 12px; color: ${color}; text-align: right; white-space: nowrap;">
-        ${valFormatted}
-      </div>
-    `;
-    listContainer.appendChild(itemDiv);
-  });
+        itemDiv.innerHTML = `
+          <div style="display: flex; flex-direction: column; gap: 2px; max-width: 65%;">
+            <strong style="color: #0f172a; font-size: 12px; word-break: break-word;">${t.desc}</strong>
+            <span style="color: #64748b; font-size: 10px;">${t.date} • <span style="background: #f1f5f9; padding: 1px 4px; border-radius: 3px;">${t.category}</span> • ${statusTxt}</span>
+          </div>
+          <div style="font-weight: 800; font-size: 12px; color: ${color}; text-align: right; white-space: nowrap;">
+            ${valFormatted}
+          </div>
+        `;
+        listContainer.appendChild(itemDiv);
+      });
 
-  const prevBalance = calculateAccumulatedBalanceUntil(selectedMonth);
-  const finalBalance = prevBalance + income - expense;
+      const prevBalance = calculateAccumulatedBalanceUntil(selectedMonth);
+      const finalBalance = prevBalance + income - expense;
 
-  document.getElementById('pdf-total-income').textContent = income.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  document.getElementById('pdf-total-expense').textContent = expense.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  document.getElementById('pdf-total-balance').textContent = finalBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      document.getElementById('pdf-total-income').textContent = income.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      document.getElementById('pdf-total-expense').textContent = expense.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      document.getElementById('pdf-total-balance').textContent = finalBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-  const element = document.getElementById('pdf-content');
-  element.style.position = 'static';
-  element.style.left = 'auto';
+      const element = document.getElementById('pdf-content');
+      element.style.position = 'static';
+      element.style.left = 'auto';
 
-  const opt = {
-    margin:       15,
-    filename:     `Finanzzas_Extrato_${selectedMonth}.pdf`,
-    image:        { type: 'jpeg', quality: 0.98 },
-    html2canvas:  { scale: 2, useCORS: true },
-    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
-    pagebreak:    { mode: ['avoid-all', 'css', 'legacy'] }
-  };
+      const opt = {
+        margin:       15,
+        filename:     `Finanzzas_Extrato_${selectedMonth}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak:    { mode: ['avoid-all', 'css', 'legacy'] }
+      };
 
-  setTimeout(() => {
-    html2pdf().set(opt).from(element).save().then(() => {
-      element.style.position = 'absolute';
-      element.style.left = '-9999px';
-      togglePdfModal();
-    });
-  }, 300);
-}
+      setTimeout(() => {
+        html2pdf().set(opt).from(element).save().then(() => {
+          element.style.position = 'absolute';
+          element.style.left = '-9999px';
+          togglePdfModal();
+        });
+      }, 300);
+    }
 
     function startQrScanner(target) {
       document.getElementById('qr-modal').classList.add('open');
@@ -1790,7 +1875,7 @@
       const desc = document.getElementById('quick-desc').value;
       const amount = parseFloat(document.getElementById('quick-amount').value);
       const type = document.getElementById('quick-type').value;
-      const category = document.getElementById('quick-category').value;
+      const category = document.getElementById('quick-category').value || getFallbackCategory();
       const selectedMonth = document.getElementById('month-picker').value;
       const danfeUrl = document.getElementById('quick-danfe-url').value;
 
@@ -1802,13 +1887,13 @@
 
       if (type === 'expense') {
         finalAmount = -Math.abs(amount);
-        status = 'pending'; // Despesas pendentes continuam como pending
+        status = 'pending';
       } else if (type === 'income') {
         finalAmount = Math.abs(amount);
         status = 'paid';
       } else if (type === 'scheduled') {
         finalAmount = Math.abs(amount);
-        status = 'pending'; // A receber
+        status = 'pending';
         isScheduled = true;
       }
 
@@ -1827,12 +1912,12 @@
 
       saveData();
       document.getElementById('quick-expense-form').reset();
+      renderCategorySelects();
       document.getElementById('quick-danfe-status').textContent = '';
       toggleAddModal();
       updateUI();
     }
 
-    // Função para Dar Baixa no Agendamento Pago (Atualiza data para hoje e converte em receita paga)
     function markScheduledAsPaid(id) {
       const t = transactions.find(item => item.id === id);
       if (t) {
@@ -1880,7 +1965,6 @@
         </a>
       ` : '';
 
-      // Botão Exclusivo para 'Agendamento Pago'
       const scheduledPaidBtn = isScheduled ? `
         <button class="btn btn-purple btn-large-action" onclick="markScheduledAsPaid(${t.id})">
           ⚡ Agendamento Pago (Confirmar Receita)
@@ -1989,29 +2073,7 @@
           if (data.customCategories && Array.isArray(data.customCategories)) {
             customCategories = data.customCategories;
           }
-          renderCategorySelects();
-          updateAuthUI();
-          updateUI();
-        } else {
-          saveData(true);
-        }
-      });
-    }
 
-    function syncFromFirebase(uid) {
-      if (firestoreUnsubscribe) firestoreUnsubscribe();
-      const userDocRef = window.doc(window.firebaseDb, "users", uid);
-      firestoreUnsubscribe = window.onSnapshot(userDocRef, (docSnap) => {
-        if (docSnap.exists()) {
-          const data = docSnap.data();
-          transactions = data.transactions || [];
-          recurringRules = data.recurringRules || [];
-          userPlan = data.plan || 'free';
-          if (data.customCategories && Array.isArray(data.customCategories)) {
-            customCategories = data.customCategories;
-          }
-
-          // Trava de resgate de emergência: se o banco vier vazio mas houver backup local recente no dispositivo
           if (transactions.length === 0) {
             const localBackup = localStorage.getItem(`finanzzas_backup_${uid}`);
             if (localBackup) {
@@ -2022,7 +2084,7 @@
                     transactions = parsed.transactions || [];
                     recurringRules = parsed.recurringRules || [];
                     if (parsed.customCategories) customCategories = parsed.customCategories;
-                    saveData(true); // Sobe de volta para a nuvem
+                    saveData(true);
                   }
                 }
               } catch (e) {
@@ -2035,7 +2097,6 @@
           updateAuthUI();
           updateUI();
         } else {
-          // Se o documento do usuário não existe no Firestore, verifica se há backup local antes de zerar
           const localBackup = localStorage.getItem(`finanzzas_backup_${uid}`);
           if (localBackup) {
             try {
@@ -2053,7 +2114,6 @@
     function saveData(syncCloud = true) {
       if (!currentUser) return;
 
-      // 1. Espelhamento local de emergência (Salva direto na memória do navegador)
       try {
         localStorage.setItem(`finanzzas_backup_${currentUser.uid}`, JSON.stringify({
           transactions,
@@ -2065,13 +2125,11 @@
         console.warn("Falha ao gravar backup local no dispositivo:", e);
       }
 
-      // 2. Trava de segurança: impede enviar array vazio acidental para o Firestore se já havia dados
       if (transactions.length === 0 && syncCloud) {
         console.warn("Tentativa de salvar lista vazia bloqueada por segurança.");
         return;
       }
 
-      // 3. Sincronização segura com o Firebase
       if (syncCloud && window.setDoc) {
         const userDocRef = window.doc(window.firebaseDb, "users", currentUser.uid);
         window.setDoc(userDocRef, {
@@ -2200,7 +2258,7 @@
       const type = document.getElementById('rec-type').value;
       const installments = type === 'installment' ? parseInt(document.getElementById('rec-installments').value) : null;
       const startMonth = document.getElementById('rec-start-month').value;
-      const category = document.getElementById('rec-category').value;
+      const category = document.getElementById('rec-category').value || getFallbackCategory();
 
       const rule = { id: Date.now(), desc, amount, day, type, installments, startMonth, category };
       recurringRules.push(rule);
@@ -2208,6 +2266,7 @@
 
       saveData();
       document.getElementById('recurring-form').reset();
+      renderCategorySelects();
       renderRecurringRulesList();
       updateUI();
       alert('Gasto agendado com sucesso!');
@@ -2400,7 +2459,6 @@
       return accum;
     }
 
-    /* Lógica do Calendário Interativo (Ignora Agendamentos) */
     function renderCalendar(selectedMonth, monthTransactions) {
       const grid = document.getElementById('calendar-grid-days');
       grid.innerHTML = '';
@@ -2424,7 +2482,6 @@
         const monthFormatted = String(month).padStart(2, '0');
         const dateStr = `${dayFormatted}/${monthFormatted}/${year}`;
 
-        // Calendário considera apenas receitas pagas e despesas
         const dayTs = monthTransactions.filter(t => t.date === dateStr && !t.isScheduled);
 
         let hasIncome = false;
@@ -2565,7 +2622,7 @@
       tableBody.innerHTML = '';
 
       let globalIncomePaid = 0;
-      let globalIncomePending = 0; // A Receber (Agendados)
+      let globalIncomePending = 0;
       let globalExpense = 0;
       const globalCategoryTotals = {};
 
