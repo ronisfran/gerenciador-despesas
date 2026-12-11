@@ -1432,35 +1432,108 @@
       return customCategories[0] || "Sem categoria";
     }
 
-    function normalizeTransaction(t) {
-  if (!t || typeof t !== 'object') return t;
-  const numericAmount = Number(t.amount ?? 0);
-  const normalizedAmount = numericAmount < 0 ? -Math.abs(numericAmount) : Math.abs(numericAmount);
+function normalizeTransaction(t) {
+      if (!t || typeof t !== 'object') return t;
+      const numericAmount = Number(t.amount ?? 0);
+      const txType = String(t.type || '').toLowerCase();
 
-  let normalizedDate = t.date || '';
-  if (/^\d{4}-\d{2}-\d{2}/.test(normalizedDate)) {
-    const [yyyy, mm, dd] = normalizedDate.slice(0, 10).split('-');
-    normalizedDate = `${dd}/${mm}/${yyyy}`;
-  }
+      let normalizedAmount;
+      if (txType === 'expense' || txType === 'despesa' || txType === 'debit') {
+        normalizedAmount = -Math.abs(numericAmount);
+      } else if (txType === 'income' || txType === 'receita' || txType === 'credit') {
+        normalizedAmount = Math.abs(numericAmount);
+      } else {
+        normalizedAmount = numericAmount < 0 ? -Math.abs(numericAmount) : Math.abs(numericAmount);
+      }
 
-  const normalizedMonth = t.month || (
-    /^\d{2}\/\d{2}\/\d{4}$/.test(normalizedDate)
-      ? `${normalizedDate.slice(6, 10)}-${normalizedDate.slice(3, 5)}`
-      : new Date().toISOString().slice(0, 7)
-  );
+      let normalizedDate = t.date || '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(normalizedDate)) {
+        const [yyyy, mm, dd] = normalizedDate.slice(0, 10).split('-');
+        normalizedDate = `${dd}/${mm}/${yyyy}`;
+      }
 
-  return {
-    ...t,
-    desc: t.desc || t.description || 'Lançamento',
-    amount: normalizedAmount,
-    category: t.category || 'Outros',
-    date: normalizedDate,
-    month: normalizedMonth,
-    status: t.status === 'POSTED' || !t.status ? 'paid' : t.status,
-    isScheduled: Boolean(t.isScheduled)
-  };
-}
+      const normalizedMonth = t.month || (
+        /^\d{2}\/\d{2}\/\d{4}$/.test(normalizedDate)
+          ? `${normalizedDate.slice(6, 10)}-${normalizedDate.slice(3, 5)}`
+          : new Date().toISOString().slice(0, 7)
+      );
 
+      return {
+        ...t,
+        desc: t.desc || t.description || 'Lançamento',
+        amount: normalizedAmount,
+        category: t.category || 'Outros',
+        date: normalizedDate,
+        month: normalizedMonth,
+        status: t.status === 'POSTED' || !t.status ? 'paid' : t.status,
+        isScheduled: Boolean(t.isScheduled)
+      };
+    }
+
+    function syncFromFirebase(uid) {
+      if (firestoreUnsubscribe) firestoreUnsubscribe();
+      const userDocRef = window.doc(window.firebaseDb, "users", uid);
+      firestoreUnsubscribe = window.onSnapshot(userDocRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          transactions = Array.isArray(data.transactions)
+            ? data.transactions.map(normalizeTransaction)
+            : [];
+          recurringRules = data.recurringRules || [];
+          userPlan = data.plan || 'free';
+          if (data.customCategories && Array.isArray(data.customCategories)) {
+            customCategories = data.customCategories;
+          }
+          if (data.openFinance && typeof data.openFinance === 'object') {
+            openFinanceConfig = {
+              enabled: Boolean(data.openFinance.enabled),
+              itemId: data.openFinance.itemId || null,
+              institution: data.openFinance.institution || null,
+              lastSync: data.openFinance.lastSync || null
+            };
+          } else {
+            openFinanceConfig = { enabled: false, itemId: null, institution: null, lastSync: null };
+          }
+
+          if (transactions.length === 0) {
+            const localBackup = localStorage.getItem(`finanzzas_backup_${uid}`);
+            if (localBackup) {
+              try {
+                const parsed = JSON.parse(localBackup);
+                if (parsed.transactions && parsed.transactions.length > 0) {
+                  if (confirm("Detectamos que a nuvem está vazia, mas encontramos um backup recente neste dispositivo. Deseja restaurar seus dados locais?")) {
+                    transactions = (parsed.transactions || []).map(normalizeTransaction);
+                    recurringRules = parsed.recurringRules || [];
+                    if (parsed.customCategories) customCategories = parsed.customCategories;
+                    saveData(true);
+                  }
+                }
+              } catch (e) {
+                console.error("Erro ao ler backup local:", e);
+              }
+            }
+          }
+
+          renderCategorySelects();
+          updateOpenFinanceUI();
+          updateAuthUI();
+          updateUI();
+        } else {
+          const localBackup = localStorage.getItem(`finanzzas_backup_${uid}`);
+          if (localBackup) {
+            try {
+              const parsed = JSON.parse(localBackup);
+              transactions = (parsed.transactions || []).map(normalizeTransaction);
+              recurringRules = parsed.recurringRules || [];
+              if (parsed.customCategories) customCategories = parsed.customCategories;
+            } catch (e) {}
+          }
+          updateOpenFinanceUI();
+          saveData(true, true);
+        }
+      });
+    }
+    
     function isOpenFinanceActive() {
       return openFinanceConfig && openFinanceConfig.enabled === true;
     }
