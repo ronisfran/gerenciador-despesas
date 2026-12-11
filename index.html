@@ -26,6 +26,8 @@
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <!-- html2pdf.js para Geração de Extrato PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- Pluggy Connect Widget SDK -->
+  <script src="https://cdn.pluggy.ai/pluggy-connect/v2.7.0/pluggy-connect.js"></script>
 
   <!-- Firebase SDKs (v10.8.0 Modulares) -->
   <script type="module">
@@ -531,6 +533,7 @@
     .badge-pending-expense { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
     .badge-scheduled { background: rgba(184, 127, 255, 0.15); color: var(--accent-purple); border: 1px solid rgba(184, 127, 255, 0.3); }
     .badge-recurring { background: rgba(0, 255, 234, 0.15); color: var(--primary); border: 1px solid rgba(0, 255, 234, 0.3); padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; margin-left: 4px; }
+    .badge-openfinance { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; margin-left: 4px; }
     .badge-pro { background: linear-gradient(135deg, #f59e0b, #ec4899); color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: 800; }
 
     .text-success { color: var(--success); }
@@ -654,6 +657,51 @@
       color: var(--text-muted);
       text-transform: uppercase;
       letter-spacing: 0.5px;
+    }
+
+    /* Chave (Switch) Discreta do Open Finance */
+    .switch-control {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .switch-control input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--border);
+      transition: 0.25s;
+      border-radius: 22px;
+    }
+
+    .switch-slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      transition: 0.25s;
+      border-radius: 50%;
+    }
+
+    .switch-control input:checked + .switch-slider {
+      background-color: var(--primary);
+    }
+
+    .switch-control input:checked + .switch-slider:before {
+      transform: translateX(18px);
+      background-color: #0f172a;
     }
 
     .custom-file-wrapper {
@@ -892,9 +940,17 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
         </div>
       </div>
 
-      <div style="border-top: 1px solid var(--border); padding-top: 16px; margin-top: 20px;">
-        <button class="btn btn-primary" onclick="openInExternalBrowser()" style="width: 100%; margin-top: 0; background: var(--card-bg); color: var(--text); border: 1px solid var(--border);">
-          🌐 Abrir no Navegador
+      <!-- Chave discreta do Open Finance no rodapé da barra lateral -->
+      <div style="border-top: 1px solid var(--border); padding-top: 14px; margin-top: 20px; display: flex; flex-direction: column; gap: 6px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 10px; opacity: 0.72;">
+          <span id="openfinance-status-label" style="font-size: 0.76rem; font-weight: 600; color: var(--text-muted);">Open Finance</span>
+          <label class="switch-control" title="Ativar ou desativar sincronização automática Open Finance">
+            <input type="checkbox" id="openfinance-toggle" onchange="handleOpenFinanceToggle(this)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+        <button id="openfinance-reconnect-btn" type="button" onclick="connectOpenFinanceWidget()" class="hidden" style="background: transparent; border: none; color: var(--text-muted); font-size: 0.68rem; text-align: right; cursor: pointer; padding: 0 8px; text-decoration: underline; opacity: 0.75;">
+          Trocar conta conectada
         </button>
       </div>
     </div>
@@ -1340,7 +1396,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
         <span>🏠</span> Início
       </button>
 
-      <button class="dock-btn-add" onclick="toggleAddModal()" title="Adicionar Lançamento">+</button>
+      <button class="dock-btn-add" id="dock-add-btn" onclick="toggleAddModal()" title="Adicionar Lançamento">+</button>
 
       <button class="dock-btn" id="dock-analytics" onclick="switchTab('analytics')">
         <span>📊</span> Análise
@@ -1353,13 +1409,17 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
     let recurringRules = [];
     let customCategories = ["Alimentação", "Transporte", "Moradia", "Lazer", "Trabalho", "Outros"];
     let userPlan = 'free';
+    let openFinanceConfig = {
+      enabled: false,
+      itemId: null,
+      institution: null,
+      lastSync: null
+    };
     
     let currentViewMode = localStorage.getItem('viewMode') || 'tiles';
     let hideValues = localStorage.getItem('hideValues') === 'true';
     let currentTheme = localStorage.getItem('appTheme') || 'dark';
     let currentUser = null;
-    let chartInstance = null;
-    let trendChartInstance = null;
     let mapInstance = null;
     let mapMarkers = [];
     let firestoreUnsubscribe = null;
@@ -1370,6 +1430,138 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
 
     function getFallbackCategory() {
       return customCategories[0] || "Sem categoria";
+    }
+
+    function isOpenFinanceActive() {
+      return openFinanceConfig && openFinanceConfig.enabled === true;
+    }
+
+    // Quando Open Finance está ativo, oculta partidas manuais sem excluí-las
+    function getVisibleTransactions() {
+      if (isOpenFinanceActive()) {
+        return transactions.filter(t => t.source === 'open_finance');
+      }
+      return transactions;
+    }
+
+    function updateOpenFinanceUI() {
+      const toggle = document.getElementById('openfinance-toggle');
+      const label = document.getElementById('openfinance-status-label');
+      const reconnectBtn = document.getElementById('openfinance-reconnect-btn');
+      const dockAddBtn = document.getElementById('dock-add-btn');
+      const active = isOpenFinanceActive();
+
+      if (toggle) toggle.checked = active;
+
+      if (label) {
+        if (active) {
+          const instName = openFinanceConfig.institution ? ` (${openFinanceConfig.institution})` : '';
+          label.textContent = `Open Finance${instName}`;
+          label.style.color = 'var(--primary)';
+        } else {
+          label.textContent = 'Open Finance';
+          label.style.color = 'var(--text-muted)';
+        }
+      }
+
+      if (reconnectBtn) {
+        reconnectBtn.classList.toggle('hidden', !active);
+      }
+
+      if (dockAddBtn) {
+        dockAddBtn.classList.toggle('hidden', active);
+      }
+
+      if (active) {
+        document.getElementById('add-modal').classList.remove('open');
+        document.getElementById('emergency-modal').classList.remove('open');
+      }
+    }
+
+    async function handleOpenFinanceToggle(checkbox) {
+      if (!currentUser) {
+        checkbox.checked = false;
+        return;
+      }
+
+      const wantEnable = checkbox.checked;
+
+      if (!wantEnable) {
+        openFinanceConfig.enabled = false;
+        saveData(true, true);
+        updateOpenFinanceUI();
+        updateUI();
+        return;
+      }
+
+      if (openFinanceConfig.itemId) {
+        openFinanceConfig.enabled = true;
+        saveData(true, true);
+        updateOpenFinanceUI();
+        updateUI();
+        return;
+      }
+
+      checkbox.checked = false;
+      await connectOpenFinanceWidget();
+    }
+
+    async function connectOpenFinanceWidget() {
+      if (!currentUser) return;
+
+      const label = document.getElementById('openfinance-status-label');
+      const previousLabel = label ? label.textContent : 'Open Finance';
+      if (label) label.textContent = 'Conectando...';
+
+      try {
+        const res = await fetch('/api/openfinance/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: currentUser.uid })
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.accessToken) {
+          throw new Error(data.error || 'Não foi possível iniciar o Open Finance.');
+        }
+
+        if (typeof PluggyConnect === 'undefined') {
+          throw new Error('SDK do widget Open Finance não carregou.');
+        }
+
+        const pluggyConnect = new PluggyConnect({
+          connectToken: data.accessToken,
+          includeSandbox: true,
+          onSuccess: (itemData) => {
+            const item = itemData?.item || itemData || {};
+            openFinanceConfig = {
+              enabled: true,
+              itemId: item.id || openFinanceConfig.itemId || null,
+              institution: item.connector?.name || openFinanceConfig.institution || null,
+              lastSync: new Date().toISOString()
+            };
+            saveData(true, true);
+            updateOpenFinanceUI();
+            updateUI();
+          },
+          onError: (err) => {
+            console.error('Erro no widget Open Finance:', err);
+            alert('Falha ao conectar conta bancária no Open Finance.');
+            updateOpenFinanceUI();
+          },
+          onClose: () => {
+            updateOpenFinanceUI();
+          }
+        });
+
+        if (label) label.textContent = previousLabel;
+        pluggyConnect.init();
+      } catch (err) {
+        console.error('Erro ao iniciar Open Finance:', err);
+        if (label) label.textContent = previousLabel;
+        updateOpenFinanceUI();
+        alert(err.message || 'Erro ao iniciar Open Finance.');
+      }
     }
 
     function setCurrentSystemMonth() {
@@ -1388,6 +1580,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
       setViewMode(currentViewMode);
       updatePrivacyUI();
       setTheme(currentTheme);
+      updateOpenFinanceUI();
 
       const checkFirebaseInterval = setInterval(() => {
         if (window.firebaseAuth) {
@@ -1402,7 +1595,10 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
               syncFromFirebase(user.uid);
             } else {
               if (firestoreUnsubscribe) { firestoreUnsubscribe(); firestoreUnsubscribe = null; }
-              transactions = []; recurringRules = [];
+              transactions = [];
+              recurringRules = [];
+              openFinanceConfig = { enabled: false, itemId: null, institution: null, lastSync: null };
+              updateOpenFinanceUI();
               document.getElementById('app-main-content').classList.add('hidden');
               document.getElementById('bottom-dock-container').classList.add('hidden');
               document.getElementById('auth-lock-screen').classList.remove('hidden');
@@ -1475,7 +1671,8 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
       if (isNaN(realBalance)) return;
 
       const selectedMonth = document.getElementById('month-picker').value;
-      const monthTransactions = transactions.filter(t => t.month === selectedMonth);
+      const visibleTxs = getVisibleTransactions();
+      const monthTransactions = visibleTxs.filter(t => t.month === selectedMonth);
 
       let income = 0, expense = 0;
       monthTransactions.forEach(t => {
@@ -1731,7 +1928,8 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
 
     function generatePDF() {
       const selectedMonth = document.getElementById('pdf-month-picker').value;
-      const monthTransactions = transactions.filter(t => t.month === selectedMonth && !t.isScheduled);
+      const visibleTxs = getVisibleTransactions();
+      const monthTransactions = visibleTxs.filter(t => t.month === selectedMonth && !t.isScheduled);
 
       if (monthTransactions.length === 0) {
         alert('Nenhum registro encontrado para o mês selecionado.');
@@ -1848,11 +2046,14 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
     }
 
     function toggleAddModal() {
+      if (isOpenFinanceActive()) return;
       document.getElementById('add-modal').classList.toggle('open');
     }
 
     async function addQuickTransaction(e) {
       e.preventDefault();
+      if (isOpenFinanceActive()) return;
+
       const desc = document.getElementById('quick-desc').value;
       const amount = parseFloat(document.getElementById('quick-amount').value);
       const type = document.getElementById('quick-type').value;
@@ -2054,6 +2255,16 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
           if (data.customCategories && Array.isArray(data.customCategories)) {
             customCategories = data.customCategories;
           }
+          if (data.openFinance && typeof data.openFinance === 'object') {
+            openFinanceConfig = {
+              enabled: Boolean(data.openFinance.enabled),
+              itemId: data.openFinance.itemId || null,
+              institution: data.openFinance.institution || null,
+              lastSync: data.openFinance.lastSync || null
+            };
+          } else {
+            openFinanceConfig = { enabled: false, itemId: null, institution: null, lastSync: null };
+          }
 
           if (transactions.length === 0) {
             const localBackup = localStorage.getItem(`finanzzas_backup_${uid}`);
@@ -2075,6 +2286,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
           }
 
           renderCategorySelects();
+          updateOpenFinanceUI();
           updateAuthUI();
           updateUI();
         } else {
@@ -2087,12 +2299,13 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
               if (parsed.customCategories) customCategories = parsed.customCategories;
             } catch (e) {}
           }
-          saveData(true);
+          updateOpenFinanceUI();
+          saveData(true, true);
         }
       });
     }
 
-    function saveData(syncCloud = true) {
+    function saveData(syncCloud = true, allowEmptyTransactions = false) {
       if (!currentUser) return;
 
       try {
@@ -2100,13 +2313,14 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
           transactions,
           recurringRules,
           customCategories,
+          openFinance: openFinanceConfig,
           updatedAt: new Date().toISOString()
         }));
       } catch (e) {
         console.warn("Falha ao gravar backup local no dispositivo:", e);
       }
 
-      if (transactions.length === 0 && syncCloud) {
+      if (transactions.length === 0 && syncCloud && !allowEmptyTransactions) {
         console.warn("Tentativa de salvar lista vazia bloqueada por segurança.");
         return;
       }
@@ -2117,6 +2331,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
           transactions,
           recurringRules,
           customCategories,
+          openFinance: openFinanceConfig,
           plan: userPlan,
           updatedAt: new Date().toISOString()
         }, { merge: true });
@@ -2217,8 +2432,6 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
       const recType = document.getElementById('rec-type').value;
       document.getElementById('installments-box').style.display = recType === 'installment' ? 'block' : 'none';
     }
-
-    function openInExternalBrowser() { window.open(window.location.href, '_blank'); }
 
     function changeSort(column) {
       if (currentSortColumn === column) { sortAscending = !sortAscending; } 
@@ -2349,7 +2562,8 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
 
     function exportToCSV() {
       const selectedMonth = document.getElementById('month-picker').value;
-      const filtered = transactions.filter(t => t.month === selectedMonth);
+      const visibleTxs = getVisibleTransactions();
+      const filtered = visibleTxs.filter(t => t.month === selectedMonth);
       if (filtered.length === 0) { alert('Nenhum registro para este mês.'); return; }
 
       let csv = '\uFEFFData;Descrição;Categoria;Valor;Status;Latitude;Longitude;Link_DANFE\n';
@@ -2374,7 +2588,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
 
     function exportDataJSON() {
       if (transactions.length === 0 && recurringRules.length === 0) { alert('Nenhum dado para exportar.'); return; }
-      const backupData = { transactions, recurringRules, customCategories };
+      const backupData = { transactions, recurringRules, customCategories, openFinance: openFinanceConfig };
       const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -2423,12 +2637,13 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
     }
 
     function calculateAccumulatedBalanceUntil(targetMonth) {
-      const uniqueMonths = [...new Set(transactions.map(t => t.month))].sort();
+      const visibleTxs = getVisibleTransactions();
+      const uniqueMonths = [...new Set(visibleTxs.map(t => t.month))].sort();
       let accum = 0;
 
       for (const m of uniqueMonths) {
         if (m >= targetMonth) break;
-        const monthTs = transactions.filter(t => t.month === m && !t.isScheduled);
+        const monthTs = visibleTxs.filter(t => t.month === m && !t.isScheduled);
         let inc = 0, exp = 0;
         monthTs.forEach(t => {
           if (t.amount > 0 && t.status === 'paid') inc += t.amount;
@@ -2529,6 +2744,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
           }
 
           const recurringTag = t.ruleId ? '<span class="badge-recurring">🔄 Fixo/Parc</span>' : '';
+          const openFinanceTag = t.source === 'open_finance' ? '<span class="badge-openfinance">🏦 Banco</span>' : '';
 
           const tile = document.createElement('div');
           tile.className = 'tile-card';
@@ -2536,7 +2752,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
 
           tile.innerHTML = `
             <div class="tile-left">
-              <span class="tile-title">${t.desc} ${recurringTag}</span>
+              <span class="tile-title">${t.desc} ${recurringTag} ${openFinanceTag}</span>
               <span class="tile-sub">${t.category}</span>
             </div>
             <div class="tile-right">
@@ -2560,9 +2776,12 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
       const selectedMonth = document.getElementById('month-picker').value;
       const searchTerm = (document.getElementById('search-input').value || '').toLowerCase();
 
-      recurringRules.forEach(rule => generateRecurringTransactionsForRule(rule, 24));
+      if (!isOpenFinanceActive()) {
+        recurringRules.forEach(rule => generateRecurringTransactionsForRule(rule, 24));
+      }
 
-      const monthTransactions = transactions.filter(t => t.month === selectedMonth);
+      const visibleTxs = getVisibleTransactions();
+      const monthTransactions = visibleTxs.filter(t => t.month === selectedMonth);
 
       renderCalendar(selectedMonth, monthTransactions);
 
@@ -2582,6 +2801,10 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
       const tableBody = document.getElementById('transaction-list');
       tilesContainer.innerHTML = '';
       tableBody.innerHTML = '';
+
+      if (filtered.length === 0 && isOpenFinanceActive()) {
+        tilesContainer.innerHTML = '<p style="font-size: 0.85rem; color: var(--text-muted); text-align: center; padding: 14px;">Nenhuma partida importada pelo Open Finance neste mês ainda.</p>';
+      }
 
       let globalIncomePaid = 0;
       let globalIncomePending = 0;
@@ -2640,6 +2863,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
         }
 
         const recurringTag = t.ruleId ? '<span class="badge-recurring">🔄 Fixo/Parc</span>' : '';
+        const openFinanceTag = t.source === 'open_finance' ? '<span class="badge-openfinance">🏦 Banco</span>' : '';
         const danfeTag = t.danfeUrl ? '📄' : '';
 
         const tile = document.createElement('div');
@@ -2652,7 +2876,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
 
         tile.innerHTML = `
           <div class="tile-left">
-            <span class="tile-title">${t.desc} ${recurringTag} ${danfeTag}</span>
+            <span class="tile-title">${t.desc} ${recurringTag} ${openFinanceTag} ${danfeTag}</span>
             <span class="tile-sub">${t.date} • ${t.category} ${t.location ? '📍' : ''}</span>
           </div>
           <div class="tile-right">
@@ -2665,7 +2889,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${t.date}</td>
-          <td>${t.desc} ${recurringTag} ${danfeTag}</td>
+          <td>${t.desc} ${recurringTag} ${openFinanceTag} ${danfeTag}</td>
           <td>${t.category}</td>
           <td class="${isExpense ? 'text-danger' : (isScheduled ? 'text-purple' : 'text-success')}">${formatCurrency(t.amount)}</td>
           <td><span class="badge ${badgeClass}" onclick="toggleStatus(${t.id})">${badgeText}</span></td>
@@ -2734,7 +2958,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
     function renderAnalytics() {
       if (!currentUser) return;
       const month = $('month-picker').value, cat = $('filter-category').value, status = $('filter-status').value;
-      const demo = $('demo').checked, data = demo ? demoData(month) : transactions;
+      const demo = $('demo').checked, data = demo ? demoData(month) : getVisibleTransactions();
       const ok = t => status === 'ALL' || t.status === status;
       const all = data.filter(t => t.month === month && ok(t) && isType(t, opt.type));
       const list = all.filter(t => cat === 'ALL' || t.category === cat);
