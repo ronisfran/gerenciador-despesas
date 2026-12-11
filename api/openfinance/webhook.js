@@ -17,34 +17,48 @@ function getDb() {
 }
 
 function parsePluggyDate(rawDate) {
+  let yyyy;
+  let mm;
+  let dd;
+
   if (!rawDate) {
     const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const dd = String(now.getDate()).padStart(2, "0");
-    return { dateStr: `${yyyy}-${mm}-${dd}`, monthStr: `${yyyy}-${mm}` };
+    yyyy = now.getFullYear();
+    mm = String(now.getMonth() + 1).padStart(2, "0");
+    dd = String(now.getDate()).padStart(2, "0");
+  } else {
+    const str = String(rawDate).trim();
+    const isoDayMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoDayMatch) {
+      [, yyyy, mm, dd] = isoDayMatch;
+    } else {
+      const parsed = new Date(str);
+      if (!Number.isNaN(parsed.getTime())) {
+        yyyy = parsed.getUTCFullYear();
+        mm = String(parsed.getUTCMonth() + 1).padStart(2, "0");
+        dd = String(parsed.getUTCDate()).padStart(2, "0");
+      } else {
+        const now = new Date();
+        yyyy = now.getFullYear();
+        mm = String(now.getMonth() + 1).padStart(2, "0");
+        dd = String(now.getDate()).padStart(2, "0");
+      }
+    }
   }
 
-  const str = String(rawDate).trim();
-  const isoDayMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (isoDayMatch) {
-    const [, yyyy, mm, dd] = isoDayMatch;
-    return { dateStr: `${yyyy}-${mm}-${dd}`, monthStr: `${yyyy}-${mm}` };
-  }
+  return {
+    dateStr: `${dd}/${mm}/${yyyy}`,
+    monthStr: `${yyyy}-${mm}`,
+  };
+}
 
-  const parsed = new Date(str);
-  if (!Number.isNaN(parsed.getTime())) {
-    const yyyy = parsed.getUTCFullYear();
-    const mm = String(parsed.getUTCMonth() + 1).padStart(2, "0");
-    const dd = String(parsed.getUTCDate()).padStart(2, "0");
-    return { dateStr: `${yyyy}-${mm}-${dd}`, monthStr: `${yyyy}-${mm}` };
+function numericIdFromString(input) {
+  const str = String(input || "");
+  let hash = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    hash = (hash * 31 + str.charCodeAt(i)) % 9000000000000;
   }
-
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  return { dateStr: `${yyyy}-${mm}-${dd}`, monthStr: `${yyyy}-${mm}` };
+  return 1000000000000 + hash;
 }
 
 async function getPluggyApiKey() {
@@ -145,10 +159,8 @@ function mapPluggyTransaction(tx, account) {
   );
 
   const rawAmount = Number(tx.amount ?? 0);
-  const type =
-    rawAmount < 0 || String(tx.type || "").toUpperCase() === "DEBIT"
-      ? "expense"
-      : "income";
+  const isExpense =
+    rawAmount < 0 || String(tx.type || "").toUpperCase() === "DEBIT";
 
   const description =
     tx.description ||
@@ -159,19 +171,20 @@ function mapPluggyTransaction(tx, account) {
   const accountLabel = account.name || account.subtype || account.type || "Conta";
 
   return {
-    id: `pluggy_${tx.id}`,
-    externalId: tx.id,
+    id: numericIdFromString(tx.id),
+    externalId: String(tx.id),
     accountId: account.id,
     accountName: accountLabel,
-    accountType: account.type || null,
-    accountSubtype: account.subtype || null,
-    description,
+    desc: description,
     amount: Math.abs(rawAmount),
-    type,
+    type: isExpense ? "expense" : "income",
+    category: "Outros",
     date: dateStr,
     month: monthStr,
+    status: "paid",
+    danfeUrl: null,
+    location: null,
     source: "open_finance",
-    status: tx.status || "POSTED",
     updatedAt: new Date().toISOString(),
   };
 }
