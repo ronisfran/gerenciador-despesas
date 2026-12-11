@@ -159,7 +159,9 @@ function mapPluggyTransaction(tx, account) {
   );
 
   const rawAmount = Number(tx.amount ?? 0);
-  const isExpense = rawAmount < 0;
+  const kind = String(tx.type || tx.operationType || "").trim().toUpperCase();
+  const isExpense = kind === "DEBIT" || kind === "EXPENSE" || rawAmount < 0;
+  const signedAmount = isExpense ? -Math.abs(rawAmount) : Math.abs(rawAmount);
 
   const description =
     tx.description ||
@@ -175,7 +177,7 @@ function mapPluggyTransaction(tx, account) {
     accountId: account.id,
     accountName: accountLabel,
     desc: description,
-    amount: isExpense ? -Math.abs(rawAmount) : Math.abs(rawAmount),
+    amount: signedAmount,
     type: isExpense ? "expense" : "income",
     category: "Outros",
     date: dateStr,
