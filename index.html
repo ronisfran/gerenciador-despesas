@@ -811,35 +811,35 @@
 
     #qr-reader { width: 100%; border-radius: var(--radius); overflow: hidden; margin-top: 10px; border: 1px solid var(--border); }
 
-/* Neon */
-body{background-image:radial-gradient(600px at 0 0,#00ffea14,transparent),radial-gradient(600px at 100% 40%,#b87fff1c,transparent);background-attachment:fixed;min-height:100vh}
-.card,.login-box{box-shadow:0 0 0 1px #00ffea0d,0 8px 30px #0004;transition:border-color .3s,box-shadow .3s}
-.card:hover{border-color:#00ffea66;box-shadow:0 0 22px #00ffea22}
-@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
-.hero-balance-card{border:2px solid transparent;background:linear-gradient(var(--card-bg),var(--card-bg)) padding-box,conic-gradient(from var(--a),#00ffea,#b87fff,#ff3ea5,#00ffea) border-box;animation:spin 6s linear infinite;box-shadow:0 0 30px #b87fff33}
-@keyframes spin{to{--a:360deg}}
-header h1{filter:drop-shadow(0 0 8px #00ffea99)}
-.dock-btn-add{animation:pulse 2.4s infinite}
-@keyframes pulse{50%{box-shadow:0 0 30px #00ffea,0 0 50px #b87fff88}}
-.tile-card{transition:transform .2s,box-shadow .2s}.tile-card:hover,.calendar-day:not(.empty):hover{transform:translateY(-2px);box-shadow:0 0 14px #00ffea55}
-.dock-btn.active{box-shadow:0 0 14px #00ffea55}
-.seg{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}
-.seg button{flex:1;padding:8px 10px;border-radius:20px;border:1px solid var(--border);background:var(--input-bg);color:var(--text-muted);font-weight:700;cursor:pointer}
-.seg button.on{color:var(--primary);border-color:var(--primary);box-shadow:0 0 12px #00ffea55,inset 0 0 10px #00ffea22}
-#viz{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;min-height:230px;padding:12px 0}
-.cat{border:2px solid var(--c);background:transparent;color:var(--text);cursor:pointer;font-weight:700;font-size:.72rem;box-shadow:0 0 14px var(--c);transition:transform .25s,opacity .25s;overflow:hidden}
-.cat:hover{transform:scale(1.08)}.dim{opacity:.3}
-.bubble{border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff5,transparent 40%),color-mix(in srgb,var(--c) 22%,transparent);animation:float 4s ease-in-out infinite}
-@keyframes float{50%{translate:0 -9px}}
-.jar{width:86px;height:128px;border-radius:12px 12px 26px 26px;position:relative}
-.jar i{position:absolute;left:0;right:0;bottom:0;height:var(--h);background:var(--c);opacity:.45;animation:fill 1s ease-out}
-.jar i:before{content:'';position:absolute;top:-5px;left:-10%;width:120%;height:10px;border-radius:50%;background:var(--c);animation:float 2s infinite}
-.jar span{position:relative;display:block;text-shadow:0 1px 4px var(--bg)}
-@keyframes fill{from{height:0}}
-.coins{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;width:100%;max-width:340px}
-.coins .cat{aspect-ratio:1;border-radius:50%;padding:0;background:var(--c);box-shadow:0 0 7px var(--c)}
-.legend{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%}.legend .cat{border-radius:20px;padding:5px 10px}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+    /* Neon */
+    body{background-image:radial-gradient(600px at 0 0,#00ffea14,transparent),radial-gradient(600px at 100% 40%,#b87fff1c,transparent);background-attachment:fixed;min-height:100vh}
+    .card,.login-box{box-shadow:0 0 0 1px #00ffea0d,0 8px 30px #0004;transition:border-color .3s,box-shadow .3s}
+    .card:hover{border-color:#00ffea66;box-shadow:0 0 22px #00ffea22}
+    @property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+    .hero-balance-card{border:2px solid transparent;background:linear-gradient(var(--card-bg),var(--card-bg)) padding-box,conic-gradient(from var(--a),#00ffea,#b87fff,#ff3ea5,#00ffea) border-box;animation:spin 6s linear infinite;box-shadow:0 0 30px #b87fff33}
+    @keyframes spin{to{--a:360deg}}
+    header h1{filter:drop-shadow(0 0 8px #00ffea99)}
+    .dock-btn-add{animation:pulse 2.4s infinite}
+    @keyframes pulse{50%{box-shadow:0 0 30px #00ffea,0 0 50px #b87fff88}}
+    .tile-card{transition:transform .2s,box-shadow .2s}.tile-card:hover,.calendar-day:not(.empty):hover{transform:translateY(-2px);box-shadow:0 0 14px #00ffea55}
+    .dock-btn.active{box-shadow:0 0 14px #00ffea55}
+    .seg{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}
+    .seg button{flex:1;padding:8px 10px;border-radius:20px;border:1px solid var(--border);background:var(--input-bg);color:var(--text-muted);font-weight:700;cursor:pointer}
+    .seg button.on{color:var(--primary);border-color:var(--primary);box-shadow:0 0 12px #00ffea55,inset 0 0 10px #00ffea22}
+    #viz{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;min-height:230px;padding:12px 0}
+    .cat{border:2px solid var(--c);background:transparent;color:var(--text);cursor:pointer;font-weight:700;font-size:.72rem;box-shadow:0 0 14px var(--c);transition:transform .25s,opacity .25s;overflow:hidden}
+    .cat:hover{transform:scale(1.08)}.dim{opacity:.3}
+    .bubble{border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff5,transparent 40%),color-mix(in srgb,var(--c) 22%,transparent);animation:float 4s ease-in-out infinite}
+    @keyframes float{50%{translate:0 -9px}}
+    .jar{width:86px;height:128px;border-radius:12px 12px 26px 26px;position:relative}
+    .jar i{position:absolute;left:0;right:0;bottom:0;height:var(--h);background:var(--c);opacity:.45;animation:fill 1s ease-out}
+    .jar i:before{content:'';position:absolute;top:-5px;left:-10%;width:120%;height:10px;border-radius:50%;background:var(--c);animation:float 2s infinite}
+    .jar span{position:relative;display:block;text-shadow:0 1px 4px var(--bg)}
+    @keyframes fill{from{height:0}}
+    .coins{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;width:100%;max-width:340px}
+    .coins .cat{aspect-ratio:1;border-radius:50%;padding:0;background:var(--c);box-shadow:0 0 7px var(--c)}
+    .legend{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%}.legend .cat{border-radius:20px;padding:5px 10px}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   </style>
 </head>
 <body>
@@ -1366,28 +1366,28 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
 
     <!-- TELA 2: ANÁLISE -->
     <div id="tab-analytics" class="tab-view hidden">
- <div class="card">
-  <div class="seg" id="seg-type"><button data-v="expense" class="on">Despesas</button><button data-v="income">Receitas</button><button data-v="scheduled">A receber</button></div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-   <select id="filter-category" aria-label="Categoria" onchange="renderAnalytics()"></select>
-   <select id="filter-status" aria-label="Status" onchange="renderAnalytics()"><option value="ALL">Todos os status</option><option value="paid">Pagos</option><option value="pending">Pendentes</option></select>
+      <div class="card">
+        <div class="seg" id="seg-type"><button data-v="expense" class="on">Despesas</button><button data-v="income">Receitas</button><button data-v="scheduled">A receber</button></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <select id="filter-category" aria-label="Categoria" onchange="renderAnalytics()"></select>
+          <select id="filter-status" aria-label="Status" onchange="renderAnalytics()"><option value="ALL">Todos os status</option><option value="paid">Pagos</option><option value="pending">Pendentes</option></select>
+        </div>
+        <label style="display:block;margin-top:10px;font-size:.8rem"><input type="checkbox" id="demo" onchange="renderAnalytics()"> Ver com dados de exemplo (nada é salvo)</label>
+      </div>
+      <div class="kpi-grid" id="kpis"></div>
+      <div class="card"><h3>Suas categorias</h3>
+        <div class="seg" id="seg-viz"><button data-v="bubble" class="on">🫧 Bolhas</button><button data-v="jar">🫙 Potes</button><button data-v="coin">🪙 100 moedas</button><button data-v="donut">🍩 Rosca</button></div>
+        <p id="viz-hint" style="font-size:.8rem;color:var(--text-muted)"></p><div id="viz"></div><div id="cat-detail"></div>
+      </div>
+      <div class="card"><h3>💡 Diagnóstico</h3><div class="feedback-box" id="feedback-container"></div></div>
+      <div class="card"><h3>Evolução</h3>
+        <div class="seg" id="seg-trend"><button data-v="bar" class="on">Barras</button><button data-v="line">Linhas</button><button data-v="net">Sobra</button></div>
+        <div class="seg" id="seg-span"><button data-v="6" class="on">6 meses</button><button data-v="12">12 meses</button></div>
+        <div class="chart-container"><canvas id="trendChart"></canvas></div></div>
+      <div class="card"><h3>Ritmo do mês: acumulado dia a dia</h3><div class="chart-container"><canvas id="paceChart"></canvas></div></div>
+      <div class="card"><h3>Mapa</h3><div id="map"></div></div>
+    </div>
   </div>
-  <label style="display:block;margin-top:10px;font-size:.8rem"><input type="checkbox" id="demo" onchange="renderAnalytics()"> Ver com dados de exemplo (nada é salvo)</label>
- </div>
- <div class="kpi-grid" id="kpis"></div>
- <div class="card"><h3>Suas categorias</h3>
-  <div class="seg" id="seg-viz"><button data-v="bubble" class="on">🫧 Bolhas</button><button data-v="jar">🫙 Potes</button><button data-v="coin">🪙 100 moedas</button><button data-v="donut">🍩 Rosca</button></div>
-  <p id="viz-hint" style="font-size:.8rem;color:var(--text-muted)"></p><div id="viz"></div><div id="cat-detail"></div>
- </div>
- <div class="card"><h3>💡 Diagnóstico</h3><div class="feedback-box" id="feedback-container"></div></div>
- <div class="card"><h3>Evolução</h3>
-  <div class="seg" id="seg-trend"><button data-v="bar" class="on">Barras</button><button data-v="line">Linhas</button><button data-v="net">Sobra</button></div>
-  <div class="seg" id="seg-span"><button data-v="6" class="on">6 meses</button><button data-v="12">12 meses</button></div>
-  <div class="chart-container"><canvas id="trendChart"></canvas></div></div>
- <div class="card"><h3>Ritmo do mês: acumulado dia a dia</h3><div class="chart-container"><canvas id="paceChart"></canvas></div></div>
- <div class="card"><h3>Mapa</h3><div id="map"></div></div>
-</div>
-</div>
 
   <!-- Dock Flutuante -->
   <div id="bottom-dock-container" class="bottom-dock-overlay hidden">
@@ -1432,11 +1432,40 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
       return customCategories[0] || "Sem categoria";
     }
 
+    function normalizeTransaction(t) {
+      if (!t || typeof t !== 'object') return t;
+      const numericAmount = Number(t.amount ?? 0);
+      const isExpenseType = t.type === 'expense' || t.type === 'despesa';
+      const normalizedAmount = isExpenseType ? -Math.abs(numericAmount) : numericAmount;
+
+      let normalizedDate = t.date || '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(normalizedDate)) {
+        const [yyyy, mm, dd] = normalizedDate.slice(0, 10).split('-');
+        normalizedDate = `${dd}/${mm}/${yyyy}`;
+      }
+
+      const normalizedMonth = t.month || (
+        /^\d{2}\/\d{2}\/\d{4}$/.test(normalizedDate)
+          ? `${normalizedDate.slice(6, 10)}-${normalizedDate.slice(3, 5)}`
+          : new Date().toISOString().slice(0, 7)
+      );
+
+      return {
+        ...t,
+        desc: t.desc || t.description || 'Lançamento',
+        amount: normalizedAmount,
+        category: t.category || 'Outros',
+        date: normalizedDate,
+        month: normalizedMonth,
+        status: t.status === 'POSTED' || !t.status ? 'paid' : t.status,
+        isScheduled: Boolean(t.isScheduled)
+      };
+    }
+
     function isOpenFinanceActive() {
       return openFinanceConfig && openFinanceConfig.enabled === true;
     }
 
-    // Quando Open Finance está ativo, oculta partidas manuais sem excluí-las
     function getVisibleTransactions() {
       if (isOpenFinanceActive()) {
         return transactions.filter(t => t.source === 'open_finance');
@@ -2249,7 +2278,9 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
       firestoreUnsubscribe = window.onSnapshot(userDocRef, (docSnap) => {
         if (docSnap.exists()) {
           const data = docSnap.data();
-          transactions = data.transactions || [];
+          transactions = Array.isArray(data.transactions)
+            ? data.transactions.map(normalizeTransaction)
+            : [];
           recurringRules = data.recurringRules || [];
           userPlan = data.plan || 'free';
           if (data.customCategories && Array.isArray(data.customCategories)) {
@@ -2273,7 +2304,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
                 const parsed = JSON.parse(localBackup);
                 if (parsed.transactions && parsed.transactions.length > 0) {
                   if (confirm("Detectamos que a nuvem está vazia, mas encontramos um backup recente neste dispositivo. Deseja restaurar seus dados locais?")) {
-                    transactions = parsed.transactions || [];
+                    transactions = (parsed.transactions || []).map(normalizeTransaction);
                     recurringRules = parsed.recurringRules || [];
                     if (parsed.customCategories) customCategories = parsed.customCategories;
                     saveData(true);
@@ -2294,7 +2325,7 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
           if (localBackup) {
             try {
               const parsed = JSON.parse(localBackup);
-              transactions = parsed.transactions || [];
+              transactions = (parsed.transactions || []).map(normalizeTransaction);
               recurringRules = parsed.recurringRules || [];
               if (parsed.customCategories) customCategories = parsed.customCategories;
             } catch (e) {}
@@ -2609,12 +2640,15 @@ header h1{filter:drop-shadow(0 0 8px #00ffea99)}
           const imported = JSON.parse(e.target.result);
           const replace = confirm('Substituir registros atuais?\n\nOK = Substituir\nCancelar = Mesclar');
           if (replace) {
-            transactions = imported.transactions || [];
+            transactions = (imported.transactions || []).map(normalizeTransaction);
             recurringRules = imported.recurringRules || [];
             if (imported.customCategories) customCategories = imported.customCategories;
           } else {
             const existingIds = new Set(transactions.map(t => t.id));
-            (imported.transactions || []).forEach(t => { if (!existingIds.has(t.id)) transactions.push(t); });
+            (imported.transactions || []).forEach(raw => {
+              const t = normalizeTransaction(raw);
+              if (!existingIds.has(t.id)) transactions.push(t);
+            });
             if (imported.customCategories) {
               imported.customCategories.forEach(c => { if (!customCategories.includes(c)) customCategories.push(c); });
             }
