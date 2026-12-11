@@ -159,8 +159,7 @@ function mapPluggyTransaction(tx, account) {
   );
 
   const rawAmount = Number(tx.amount ?? 0);
-  const isExpense =
-    rawAmount < 0 || String(tx.type || "").toUpperCase() === "DEBIT";
+  const isExpense = rawAmount < 0;
 
   const description =
     tx.description ||
