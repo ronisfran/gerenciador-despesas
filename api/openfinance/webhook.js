@@ -86,18 +86,58 @@ async function fetchPluggyAccounts(apiKey, itemId) {
 }
 
 async function fetchPluggyTransactions(apiKey, accountId) {
-  const url = `${PLUGGY_BASE_URL}/transactions?accountId=${encodeURIComponent(accountId)}&pageSize=500`;
-  const response = await fetch(url, {
-    headers: { "X-API-KEY": apiKey },
-  });
+  const allTransactions = [];
+  let pageToken = null;
+  let guard = 0;
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Falha ao buscar transações da conta ${accountId} (${response.status}): ${errText}`);
+  while (guard < 20) {
+    guard += 1;
+
+    const params = new URLSearchParams({
+      accountId: String(accountId),
+      pageSize: "500",
+    });
+
+    if (pageToken) {
+      params.set("nextPage", pageToken);
+    }
+
+    const url = `${PLUGGY_BASE_URL}/v2/transactions?${params.toString()}`;
+    const response = await fetch(url, {
+      headers: { "X-API-KEY": apiKey },
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(
+        `Falha ao buscar transações da conta ${accountId} (${response.status}): ${errText}`
+      );
+    }
+
+    const data = await response.json();
+    const batch = Array.isArray(data.results)
+      ? data.results
+      : Array.isArray(data.transactions)
+      ? data.transactions
+      : Array.isArray(data)
+      ? data
+      : [];
+
+    allTransactions.push(...batch);
+
+    pageToken =
+      data.nextPage ||
+      data.nextCursor ||
+      data.pagination?.nextPage ||
+      data.pagination?.nextCursor ||
+      null;
+
+    if (!pageToken || batch.length === 0) {
+      break;
+    }
   }
 
-  const data = await response.json();
-  return Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : [];
+  return allTransactions;
 }
 
 function mapPluggyTransaction(tx, account) {
@@ -106,9 +146,10 @@ function mapPluggyTransaction(tx, account) {
   );
 
   const rawAmount = Number(tx.amount ?? 0);
-  const type = rawAmount < 0 || String(tx.type || "").toUpperCase() === "DEBIT"
-    ? "expense"
-    : "income";
+  const type =
+    rawAmount < 0 || String(tx.type || "").toUpperCase() === "DEBIT"
+      ? "expense"
+      : "income";
 
   const description =
     tx.description ||
@@ -146,11 +187,12 @@ export default async function handler(req, res) {
     const event =
       payload.event ||
       (req.method === "GET" ? "manual/get-sync" : "unknown");
-    const itemId =
+    const rawItemId =
       payload.itemId ||
       payload.item?.id ||
       payload.data?.itemId ||
       null;
+    const itemId = rawItemId ? String(rawItemId).trim().replace(/\.+$/, "") : null;
 
     if (!itemId) {
       return res.status(200).json({
@@ -164,7 +206,7 @@ export default async function handler(req, res) {
     const db = getDb();
     const snapshot = await db
       .collection("users")
-      .where("openFinance.itemId", "==", String(itemId))
+      .where("openFinance.itemId", "==", itemId)
       .get();
 
     if (snapshot.empty) {
@@ -198,7 +240,7 @@ export default async function handler(req, res) {
         apiKey = await getPluggyApiKey();
       }
 
-      const accounts = await fetchPluggyAccounts(apiKey, String(itemId));
+      const accounts = await fetchPluggyAccounts(apiKey, itemId);
       const importedItems = [];
 
       for (const acc of accounts) {
