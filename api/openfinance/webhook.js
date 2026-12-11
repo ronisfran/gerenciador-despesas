@@ -95,7 +95,6 @@ async function fetchPluggyTransactions(apiKey, accountId) {
 
     const params = new URLSearchParams({
       accountId: String(accountId),
-      pageSize: "500",
     });
 
     if (pageToken) {
