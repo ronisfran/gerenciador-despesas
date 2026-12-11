@@ -1,133 +1,269 @@
-// api/openfinance/webhook.js
-import { initializeApp, getApps, cert } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import admin from "firebase-admin";
+
+const PLUGGY_BASE_URL = "https://api.pluggy.ai";
 
 function getDb() {
-  if (getApps().length === 0) {
+  if (!admin.apps.length) {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-    if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON ausente.");
+    if (!raw) {
+      throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON não configurada na Vercel.");
+    }
     const serviceAccount = JSON.parse(raw);
-    initializeApp({
-      credential: cert(serviceAccount),
-      projectId: serviceAccount.project_id || "gerenciador-despesas-3f619",
+    admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount),
     });
   }
-  return getFirestore();
+  return admin.firestore();
+}
+
+function parsePluggyDate(rawDate) {
+  if (!rawDate) {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const dd = String(now.getDate()).padStart(2, "0");
+    return { dateStr: `${yyyy}-${mm}-${dd}`, monthStr: `${yyyy}-${mm}` };
+  }
+
+  const str = String(rawDate).trim();
+  const isoDayMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoDayMatch) {
+    const [, yyyy, mm, dd] = isoDayMatch;
+    return { dateStr: `${yyyy}-${mm}-${dd}`, monthStr: `${yyyy}-${mm}` };
+  }
+
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    const yyyy = parsed.getUTCFullYear();
+    const mm = String(parsed.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(parsed.getUTCDate()).padStart(2, "0");
+    return { dateStr: `${yyyy}-${mm}-${dd}`, monthStr: `${yyyy}-${mm}` };
+  }
+
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return { dateStr: `${yyyy}-${mm}-${dd}`, monthStr: `${yyyy}-${mm}` };
 }
 
 async function getPluggyApiKey() {
-  const res = await fetch("https://api.pluggy.ai/auth", {
+  const clientId = process.env.PLUGGY_CLIENT_ID;
+  const clientSecret = process.env.PLUGGY_CLIENT_SECRET;
+
+  if (!clientId || !clientSecret) {
+    throw new Error("PLUGGY_CLIENT_ID ou PLUGGY_CLIENT_SECRET não configurados.");
+  }
+
+  const response = await fetch(`${PLUGGY_BASE_URL}/auth`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      clientId: process.env.PLUGGY_CLIENT_ID,
-      clientSecret: process.env.PLUGGY_CLIENT_SECRET,
-    }),
+    body: JSON.stringify({ clientId, clientSecret }),
   });
-  if (!res.ok) throw new Error("Falha ao obter apiKey da Pluggy.");
-  const json = await res.json();
-  return json.apiKey;
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Falha na autenticação Pluggy (${response.status}): ${errText}`);
+  }
+
+  const data = await response.json();
+  return data.apiKey;
 }
 
-function mapPluggyTx(tx, fallbackCategory) {
-  const rawDate = tx.date ? new Date(tx.date) : new Date();
-  const day = String(rawDate.getUTCDate()).padStart(2, "0");
-  const monthNum = String(rawDate.getUTCMonth() + 1).padStart(2, "0");
-  const year = rawDate.getUTCFullYear();
+async function fetchPluggyAccounts(apiKey, itemId) {
+  const url = `${PLUGGY_BASE_URL}/accounts?itemId=${encodeURIComponent(itemId)}`;
+  const response = await fetch(url, {
+    headers: { "X-API-KEY": apiKey },
+  });
 
-  // Pluggy costuma enviar valor negativo para saída/compra e positivo para entrada
-  const numericAmount = Number(tx.amount) || 0;
-  const amount = tx.type === "DEBIT" ? -Math.abs(numericAmount) : numericAmount;
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Falha ao buscar contas (${response.status}): ${errText}`);
+  }
+
+  const data = await response.json();
+  return Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : [];
+}
+
+async function fetchPluggyTransactions(apiKey, accountId) {
+  const url = `${PLUGGY_BASE_URL}/transactions?accountId=${encodeURIComponent(accountId)}&pageSize=500`;
+  const response = await fetch(url, {
+    headers: { "X-API-KEY": apiKey },
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Falha ao buscar transações da conta ${accountId} (${response.status}): ${errText}`);
+  }
+
+  const data = await response.json();
+  return Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : [];
+}
+
+function mapPluggyTransaction(tx, account) {
+  const { dateStr, monthStr } = parsePluggyDate(
+    tx.date || tx.competencyDate || tx.createdAt
+  );
+
+  const rawAmount = Number(tx.amount ?? 0);
+  const type = rawAmount < 0 || String(tx.type || "").toUpperCase() === "DEBIT"
+    ? "expense"
+    : "income";
+
+  const description =
+    tx.description ||
+    tx.descriptionRaw ||
+    tx.merchant?.name ||
+    "Lançamento Open Finance";
+
+  const accountLabel = account.name || account.subtype || account.type || "Conta";
 
   return {
-    id: Date.now() + Math.floor(Math.random() * 100000),
-    externalTxId: String(tx.id),
-    desc: tx.description || tx.merchant?.name || "Lançamento Bancário",
-    amount,
-    category: fallbackCategory,
-    date: `${day}/${monthNum}/${year}`,
-    month: `${year}-${monthNum}`,
-    status: "paid",
-    isScheduled: false,
+    id: `pluggy_${tx.id}`,
+    externalId: tx.id,
+    accountId: account.id,
+    accountName: accountLabel,
+    accountType: account.type || null,
+    accountSubtype: account.subtype || null,
+    description,
+    amount: Math.abs(rawAmount),
+    type,
+    date: dateStr,
+    month: monthStr,
     source: "open_finance",
-    location: null,
+    status: tx.status || "POSTED",
+    updatedAt: new Date().toISOString(),
   };
 }
 
 export default async function handler(req, res) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Método não permitido. Use POST." });
+  if (req.method !== "GET" && req.method !== "POST") {
+    return res.status(405).json({ ok: false, error: "Method Not Allowed" });
   }
 
   try {
-    const body = req.body || {};
-    const event = body.event || "";
-    const itemId = body.itemId || body.data?.itemId || null;
-
-    console.log("Webhook Open Finance recebido:", { event, itemId });
+    const payload = req.method === "GET" ? req.query : (req.body || {});
+    const event =
+      payload.event ||
+      (req.method === "GET" ? "manual/get-sync" : "unknown");
+    const itemId =
+      payload.itemId ||
+      payload.item?.id ||
+      payload.data?.itemId ||
+      null;
 
     if (!itemId) {
-      return res.status(200).json({ ok: true, ignored: "sem itemId" });
+      return res.status(200).json({
+        ok: true,
+        ignored: true,
+        reason: "sem itemId",
+        event,
+      });
     }
 
     const db = getDb();
-    const snap = await db.collection("users").where("openFinance.itemId", "==", itemId).get();
+    const snapshot = await db
+      .collection("users")
+      .where("openFinance.itemId", "==", String(itemId))
+      .get();
 
-    if (snap.empty) {
-      return res.status(200).json({ ok: true, ignored: "itemId não vinculado" });
+    if (snapshot.empty) {
+      return res.status(200).json({
+        ok: true,
+        ignored: true,
+        reason: "itemId não vinculado",
+        itemId,
+        event,
+      });
     }
 
-    const apiKey = await getPluggyApiKey();
-    const accountsRes = await fetch(`https://api.pluggy.ai/accounts?itemId=${encodeURIComponent(itemId)}`, {
-      headers: { "X-API-KEY": apiKey },
-    });
-    const accountsJson = accountsRes.ok ? await accountsRes.json() : { results: [] };
-    const accounts = accountsJson.results || [];
+    let apiKey = null;
+    let totalImported = 0;
+    const processedUsers = [];
 
-    const importedTxs = [];
-    for (const acc of accounts) {
-      const txRes = await fetch(`https://api.pluggy.ai/transactions?accountId=${encodeURIComponent(acc.id)}`, {
-        headers: { "X-API-KEY": apiKey },
-      });
-      if (txRes.ok) {
-        const txJson = await txRes.json();
-        for (const tx of txJson.results || []) {
-          importedTxs.push(tx);
+    for (const userDoc of snapshot.docs) {
+      const userData = userDoc.data() || {};
+      const openFinanceConfig = userData.openFinance || {};
+
+      if (openFinanceConfig.enabled !== true) {
+        processedUsers.push({
+          uid: userDoc.id,
+          skipped: true,
+          reason: "openFinance.enabled diferente de true",
+        });
+        continue;
+      }
+
+      if (!apiKey) {
+        apiKey = await getPluggyApiKey();
+      }
+
+      const accounts = await fetchPluggyAccounts(apiKey, String(itemId));
+      const importedItems = [];
+
+      for (const acc of accounts) {
+        const transactions = await fetchPluggyTransactions(apiKey, acc.id);
+        for (const tx of transactions) {
+          if (!tx || !tx.id) continue;
+          const mapped = mapPluggyTransaction(tx, acc);
+          importedItems.push(mapped);
         }
       }
-    }
 
-    for (const userDoc of snap.docs) {
-      const userData = userDoc.data() || {};
-      if (userData.openFinance?.enabled !== true) continue;
+      const existingTransactions = Array.isArray(userData.transactions)
+        ? userData.transactions
+        : [];
 
-      const existingTxs = Array.isArray(userData.transactions) ? userData.transactions : [];
-      const existingIds = new Set(existingTxs.map((t) => t.externalTxId).filter(Boolean));
-      const fallbackCat = Array.isArray(userData.customCategories) && userData.customCategories[0]
-        ? userData.customCategories[0]
-        : "Sem categoria";
-
-      const newItems = importedTxs
-        .filter((tx) => tx && tx.id && !existingIds.has(String(tx.id)))
-        .map((tx) => mapPluggyTx(tx, fallbackCat));
-
-      if (newItems.length > 0) {
-        await userDoc.ref.set(
-          {
-            transactions: [...newItems, ...existingTxs],
-            openFinance: {
-              ...userData.openFinance,
-              lastSync: new Date().toISOString(),
-            },
-          },
-          { merge: true }
-        );
+      const byId = new Map();
+      for (const existing of existingTransactions) {
+        if (existing && existing.id) {
+          byId.set(existing.id, existing);
+        }
       }
+
+      let userImportedCount = 0;
+      for (const item of importedItems) {
+        if (!byId.has(item.id)) {
+          userImportedCount += 1;
+        }
+        byId.set(item.id, {
+          ...(byId.get(item.id) || {}),
+          ...item,
+        });
+      }
+
+      const mergedTransactions = Array.from(byId.values());
+
+      await userDoc.ref.set(
+        {
+          transactions: mergedTransactions,
+          "openFinance.lastSyncAt": new Date().toISOString(),
+          "openFinance.lastEvent": event,
+        },
+        { merge: true }
+      );
+
+      totalImported += userImportedCount;
+      processedUsers.push({
+        uid: userDoc.id,
+        accountsCount: accounts.length,
+        fetchedCount: importedItems.length,
+        importedCount: userImportedCount,
+      });
     }
 
-    return res.status(200).json({ ok: true, importedCount: importedTxs.length });
-  } catch (err) {
-    console.error("Erro em /api/openfinance/webhook:", err);
-    return res.status(500).json({ error: "Erro ao processar webhook do Open Finance." });
+    return res.status(200).json({
+      ok: true,
+      event,
+      itemId,
+      importedCount: totalImported,
+      users: processedUsers,
+    });
+  } catch (error) {
+    console.error("Erro em /api/openfinance/webhook:", error);
+    return res.status(500).json({
+      ok: false,
+      error: error.message || "Erro interno no webhook do Open Finance",
+    });
   }
 }
